@@ -1,28 +1,14 @@
-import { useState, useEffect, useRef } from 'react'
+import { useRef } from 'react'
 import { createPortal } from 'react-dom'
-import type { AppMode } from '../types'
 import { useCloseOnEscape } from '../hooks/useCloseOnEscape'
 import { usePreventBackgroundScroll } from '../hooks/usePreventBackgroundScroll'
 
 interface HelpModalProps {
-  appMode: AppMode
   onClose: () => void
 }
 
-function useIsMobile() {
-  const [isMobile, setIsMobile] = useState(window.innerWidth < 640)
-  useEffect(() => {
-    const onResize = () => setIsMobile(window.innerWidth < 640)
-    window.addEventListener('resize', onResize)
-    return () => window.removeEventListener('resize', onResize)
-  }, [])
-  return isMobile
-}
-
-export default function HelpModal({ appMode, onClose }: HelpModalProps) {
-  const isMobile = useIsMobile()
+export default function HelpModal({ onClose }: HelpModalProps) {
   const modalRef = useRef<HTMLDivElement>(null)
-  const isAgentMode = appMode === 'agent'
   useCloseOnEscape(true, onClose)
   usePreventBackgroundScroll(true, modalRef)
 
@@ -60,91 +46,45 @@ export default function HelpModal({ appMode, onClose }: HelpModalProps) {
           </div>
         </div>
 
-        <div className="flex-1 overflow-y-auto overscroll-contain mb-6 text-sm text-gray-600 dark:text-gray-300 space-y-6 custom-scrollbar pr-2">
-          {isAgentMode ? (
-            <>
-              <section>
-                <div className="space-y-4">
-                  <ul className="list-disc pl-4 space-y-2">
-                    <li>需要使用 Responses API 配置。</li>
-                    <li>如需 Agent 搜索互联网或读取 URL 内容，可在设置的 Agent 配置中开启“网络搜索”。</li>
-                    <li>输入 <strong className="text-blue-500 dark:text-blue-400 font-medium">@</strong> 可引用参考图或前面轮次生成的图片；Agent 也会自行参考上下文中的图片。</li>
-                    <li>编辑某轮消息重新发送，或重新生成某轮消息，会产生可切换的分支。</li>
-                    <li>生成的图片会同步到画廊；删除对话默认不会删除画廊中的记录。</li>
-                  </ul>
-                </div>
-              </section>
-            </>
-          ) : isMobile ? (
-            <>
-              <section>
-                <h4 className="mb-4 text-sm font-medium text-gray-800 dark:text-gray-200 flex items-center gap-1.5">
-                  <svg className="w-4 h-4 text-gray-400 dark:text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h7" />
-                  </svg>
-                  多选记录
-                </h4>
-                <div className="space-y-4">
-                  <p>在历史记录卡片上<strong className="text-blue-500 dark:text-blue-400 font-medium">左右滑动</strong>即可选中或取消选中该卡片。</p>
-                </div>
-              </section>
-              <section>
-                <h4 className="mb-4 text-sm font-medium text-gray-800 dark:text-gray-200 flex items-center gap-1.5">
-                  <svg className="w-4 h-4 text-gray-400 dark:text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                  </svg>
-                  批量操作
-                </h4>
-                <div className="space-y-4">
-                  <p>选中一条或多条记录后，页面底部会出现操作栏，支持<strong className="text-gray-500 dark:text-gray-400 font-medium">取消选择</strong>、<strong className="text-blue-500 dark:text-blue-400 font-medium">全选当前可见记录</strong>、<strong className="text-yellow-500 dark:text-yellow-400 font-medium">批量收藏</strong>、<strong className="text-green-500 dark:text-green-400 font-medium">批量下载</strong>，和<strong className="text-red-500 dark:text-red-400 font-medium">批量删除</strong>。</p>
-                </div>
-              </section>
-            </>
-          ) : (
-            <>
-              <section>
-                <h4 className="mb-4 text-sm font-medium text-gray-800 dark:text-gray-200 flex items-center gap-1.5">
-                  <svg className="w-4 h-4 text-gray-400 dark:text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h7" />
-                  </svg>
-                  多选记录
-                </h4>
-                <div className="space-y-4">
-                  <ul className="list-disc pl-4 space-y-2">
-                    <li>使用鼠标在空白处<strong className="text-blue-500 dark:text-blue-400 font-medium">拖拽框选</strong>。</li>
-                    <li>按住 <kbd className="px-1.5 py-0.5 rounded-md bg-gray-100 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-xs font-sans">Ctrl</kbd> 或 <kbd className="px-1.5 py-0.5 rounded-md bg-gray-100 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-xs font-sans">⌘</kbd> 并点击卡片，可添加或移除单项。</li>
-                    <li>再次框选已选中的卡片会将其取消选中。</li>
-                    <li>点击卡片外任意空白处可取消所有选择。</li>
-                  </ul>
-                </div>
-              </section>
-              <section>
-                <h4 className="mb-4 text-sm font-medium text-gray-800 dark:text-gray-200 flex items-center gap-1.5">
-                  <svg className="w-4 h-4 text-gray-400 dark:text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                  </svg>
-                  批量操作
-                </h4>
-                <div className="space-y-4">
-                  <p>选中一条或多条记录后，页面底部会出现操作栏，支持<strong className="text-gray-500 dark:text-gray-400 font-medium">取消选择</strong>、<strong className="text-blue-500 dark:text-blue-400 font-medium">全选当前可见记录</strong>、<strong className="text-yellow-500 dark:text-yellow-400 font-medium">批量收藏</strong>、<strong className="text-green-500 dark:text-green-400 font-medium">批量下载</strong>，和<strong className="text-red-500 dark:text-red-400 font-medium">批量删除</strong>。</p>
-                </div>
-              </section>
-            </>
-          )}
-        </div>
+        <div className="flex-1 overflow-y-auto overscroll-contain text-sm text-gray-600 dark:text-gray-300 space-y-5 custom-scrollbar pr-2">
+          <section className="rounded-2xl border border-blue-100 bg-blue-50/70 p-4 dark:border-blue-400/20 dark:bg-blue-400/10">
+            <h4 className="mb-3 text-sm font-semibold text-gray-900 dark:text-gray-100">
+              使用方式
+            </h4>
+            <ol className="list-decimal pl-4 space-y-2">
+              <li>点击右上角设置按钮，打开 API 配置。</li>
+              <li>填写你的 API Key。</li>
+              <li>
+                将 API URL 设置为
+                <code className="mx-1 rounded bg-white px-1.5 py-0.5 font-mono text-[13px] text-blue-700 ring-1 ring-blue-100 dark:bg-white/[0.08] dark:text-blue-200 dark:ring-white/10">https://yyyzzz.cc.cd</code>
+                。
+              </li>
+            </ol>
+          </section>
 
-        <div className="pt-4 border-t border-gray-200 dark:border-white/[0.08] flex justify-center">
-          <a
-            href="https://github.com/CookSleep/gpt_image_playground"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex items-center gap-2 text-sm font-medium text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 transition-colors group"
-          >
-            <svg className="w-5 h-5 group-hover:scale-110 transition-transform" viewBox="0 0 24 24" fill="currentColor">
-              <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z" />
-            </svg>
-            @CookSleep
-          </a>
+          <section>
+            <h4 className="mb-3 text-sm font-semibold text-gray-900 dark:text-gray-100">
+              重点配置
+            </h4>
+            <div className="space-y-3">
+              <div className="rounded-2xl border border-amber-200 bg-amber-50 p-3 dark:border-amber-300/25 dark:bg-amber-300/10">
+                <p className="font-medium text-amber-800 dark:text-amber-200">API URL 不需要添加任何后缀。</p>
+                <p className="mt-1 text-amber-700/90 dark:text-amber-100/80">只填写上面的域名即可，不要在末尾追加 <code className="rounded bg-white/70 px-1 py-0.5 font-mono text-[12px] dark:bg-white/[0.08]">/v1</code>、<code className="rounded bg-white/70 px-1 py-0.5 font-mono text-[12px] dark:bg-white/[0.08]">/images</code> 或其他路径。</p>
+              </div>
+              <ul className="list-disc pl-4 space-y-2">
+                <li>
+                  API 接口选择默认的
+                  <strong className="mx-1 font-semibold text-blue-600 dark:text-blue-300">Images API（v1/images）</strong>
+                  。
+                </li>
+                <li>
+                  模型填写
+                  <code className="mx-1 rounded bg-gray-100 px-1.5 py-0.5 font-mono text-[13px] text-gray-800 dark:bg-white/[0.08] dark:text-gray-100">gpt-image-2</code>
+                  。
+                </li>
+              </ul>
+            </div>
+          </section>
         </div>
       </div>
     </div>,

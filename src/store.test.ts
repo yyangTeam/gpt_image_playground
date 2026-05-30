@@ -272,6 +272,7 @@ describe('input persistence setting', () => {
   it('persists input when restart input restore is enabled', () => {
     const persisted = getPersistedState(useStore.getState())
 
+    expect(persisted.appMode).toBe('gallery')
     expect(persisted.prompt).toBe('prompt')
     expect(persisted.inputImages).toEqual([{ id: imageA.id, dataUrl: '' }])
   })
@@ -419,6 +420,7 @@ describe('agent conversation persistence', () => {
   it('strips generated image payloads when migrating old persisted state', () => {
     const migrated = migratePersistedState({
       settings: { ...DEFAULT_SETTINGS },
+      appMode: 'agent',
       agentConversations: [agentConversation({
         rounds: [{
           id: 'round-a',
@@ -441,6 +443,7 @@ describe('agent conversation persistence', () => {
     })
 
     const serializedMigrated = JSON.stringify(migrated)
+    expect((migrated as { appMode?: string }).appMode).toBe('gallery')
     expect(serializedMigrated).not.toContain('legacy-base64')
     expect(serializedMigrated).toContain('image_generation_call')
   })
@@ -942,6 +945,7 @@ describe('agent draft lifecycle', () => {
   it('persists agent drafts separately from the gallery input draft', () => {
     const persisted = getPersistedState(useStore.getState())
 
+    expect(persisted.appMode).toBe('gallery')
     expect(persisted).not.toHaveProperty('prompt')
     expect(persisted.agentInputDrafts['conversation-a']).toMatchObject({
       prompt: draftState.prompt,
