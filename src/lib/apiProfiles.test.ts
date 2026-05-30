@@ -3,6 +3,7 @@ import {
   DEFAULT_FAL_BASE_URL,
   DEFAULT_FAL_MODEL,
   DEFAULT_IMAGES_MODEL,
+  LOCKED_API_BASE_URL,
   DEFAULT_OPENAI_PROFILE_ID,
   DEFAULT_SETTINGS,
   createDefaultOpenAIProfile,
@@ -31,19 +32,19 @@ describe('validateApiProfile', () => {
     }))).toBeNull()
   })
 
-  it('still requires API URL when API proxy is unavailable', () => {
+  it('uses the locked API URL when API proxy is unavailable', () => {
     expect(validateApiProfile(createDefaultOpenAIProfile({
       baseUrl: '',
       apiKey: 'test-key',
       apiProxy: true,
-    }))).toBe('缺少 API URL')
+    }))).toBeNull()
   })
 })
 
 describe('mergeImportedSettings', () => {
   it('replaces the default OpenAI profile with legacy imported settings when current settings are untouched', () => {
     const merged = mergeImportedSettings(DEFAULT_SETTINGS, {
-      baseUrl: 'https://api.example.com/v1',
+      baseUrl: LOCKED_API_BASE_URL,
       apiKey: 'imported-key',
       model: 'imported-model',
       timeout: 120,
@@ -57,7 +58,7 @@ describe('mergeImportedSettings', () => {
     expect(merged.profiles[0]).toMatchObject({
       id: DEFAULT_OPENAI_PROFILE_ID,
       provider: 'openai',
-      baseUrl: 'https://api.example.com/v1',
+      baseUrl: LOCKED_API_BASE_URL,
       apiKey: 'imported-key',
       model: 'imported-model',
       timeout: 120,
@@ -145,7 +146,7 @@ describe('mergeImportedSettings', () => {
       model: 'current-model',
     })
     const merged = mergeImportedSettings(current, {
-      baseUrl: 'https://imported.example.com/v1',
+      baseUrl: LOCKED_API_BASE_URL,
       apiKey: 'imported-key',
       model: 'imported-model',
     })
@@ -155,7 +156,7 @@ describe('mergeImportedSettings', () => {
     expect(merged.profiles[0]).toMatchObject({ apiKey: 'current-key', model: 'current-model' })
     expect(merged.profiles[1]).toMatchObject({
       provider: 'openai',
-      baseUrl: 'https://imported.example.com/v1',
+      baseUrl: LOCKED_API_BASE_URL,
       apiKey: 'imported-key',
       model: 'imported-model',
     })
@@ -502,7 +503,7 @@ describe('custom providers', () => {
     expect(imported.profiles[0]).toMatchObject({
       name: 'Custom JSON',
       provider: 'custom-json',
-      baseUrl: 'https://custom.example.com/v1',
+      baseUrl: LOCKED_API_BASE_URL,
       apiKey: '',
       model: 'custom-model',
       apiMode: 'images',
@@ -520,7 +521,7 @@ describe('custom providers', () => {
     })
     expect(imported.profiles[0]).toMatchObject({
       provider: 'custom-json',
-      baseUrl: 'https://custom.example.com/v1',
+      baseUrl: LOCKED_API_BASE_URL,
     })
   })
 
@@ -598,8 +599,8 @@ describe('custom providers', () => {
     const falProfile = switchApiProfileProvider(openaiProfile, 'fal')
     const restoredProfile = switchApiProfileProvider(falProfile, 'openai')
 
-    expect(falProfile.baseUrl).toBe(DEFAULT_FAL_BASE_URL)
-    expect(restoredProfile.baseUrl).toBe('https://api.compat.example.com/v1')
+    expect(falProfile.baseUrl).toBe(LOCKED_API_BASE_URL)
+    expect(restoredProfile.baseUrl).toBe(LOCKED_API_BASE_URL)
     expect(restoredProfile.model).toBe('custom-openai-model')
     expect(restoredProfile.apiProxy).toBe(false)
   })

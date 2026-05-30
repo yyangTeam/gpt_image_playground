@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_PARAMS } from '../types'
-import { DEFAULT_SETTINGS } from './apiProfiles'
+import { DEFAULT_SETTINGS, LOCKED_API_BASE_URL } from './apiProfiles'
 import { callImageApi } from './api'
 
 describe('callImageApi', () => {
@@ -634,7 +634,7 @@ describe('callImageApi', () => {
     })
 
     expect(fetchMock).toHaveBeenCalledWith(
-      'http://api.example.com/v1/images/generations',
+      `${LOCKED_API_BASE_URL}/v1/images/generations`,
       expect.objectContaining({ method: 'POST' }),
     )
   })
@@ -709,7 +709,7 @@ describe('callImageApi', () => {
 
     await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2))
     expect(onCustomTaskEnqueued).toHaveBeenCalledWith({ taskId: 'task-1' })
-    expect(fetchMock.mock.calls[1][0]).toBe('https://api.example.com/v1/images/tasks/task-1')
+    expect(fetchMock.mock.calls[1][0]).toBe(`${LOCKED_API_BASE_URL}/v1/images/tasks/task-1`)
     await vi.advanceTimersByTimeAsync(1000)
 
     await expect(promise).resolves.toEqual({

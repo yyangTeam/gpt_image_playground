@@ -1,13 +1,12 @@
 import { useEffect, useRef, useState, useCallback } from 'react'
 import { createPortal } from 'react-dom'
-import { normalizeBaseUrl } from '../lib/api'
 import { isApiProxyAvailable, isApiProxyLocked, readClientDevProxyConfig } from '../lib/devProxy'
 import { useStore, exportData, importData, clearData, type SettingsTab } from '../store'
 import {
   createDefaultOpenAIProfile,
-  DEFAULT_FAL_BASE_URL,
   DEFAULT_FAL_MODEL,
   DEFAULT_IMAGES_MODEL,
+  LOCKED_API_BASE_URL,
   DEFAULT_OPENAI_PROFILE_ID,
   DEFAULT_RESPONSES_MODEL,
   DEFAULT_SETTINGS,
@@ -62,7 +61,7 @@ function readCopyImportUrlOptions(): CopyImportUrlOptions {
 
     return {
       includeApiKey: false,
-      useNewApiAddress: Boolean(parsed.useNewApiAddress),
+      useNewApiAddress: false,
       useNewApiKey: parsed.useNewApiKey === undefined ? true : Boolean(parsed.useNewApiKey),
       useNewApiModel: Boolean(parsed.useNewApiModel),
     }
@@ -76,7 +75,7 @@ function saveCopyImportUrlOptions(options: CopyImportUrlOptions) {
 
   try {
     window.localStorage.setItem(COPY_IMPORT_URL_OPTIONS_STORAGE_KEY, JSON.stringify({
-      useNewApiAddress: options.useNewApiAddress,
+      useNewApiAddress: false,
       useNewApiKey: options.useNewApiKey,
       useNewApiModel: options.useNewApiModel,
     }))
@@ -497,15 +496,11 @@ export default function SettingsModal() {
   const commitSettings = (nextDraft: AppSettings) => {
     const normalizedProfiles = nextDraft.profiles.map((profile) => {
       const nextApiProxy = isProfileApiProxyEligible(nextDraft, profile) && apiProxyAvailable ? (apiProxyLocked || profile.apiProxy) : false
-      const shouldKeepEmptyBaseUrl = profile.provider !== 'fal' && nextApiProxy && !profile.baseUrl.trim()
-      const normalizedBaseUrl = profile.provider === 'fal'
-        ? profile.baseUrl.trim().replace(/\/+$/, '') || DEFAULT_FAL_BASE_URL
-        : shouldKeepEmptyBaseUrl ? '' : normalizeBaseUrl(profile.baseUrl.trim() || DEFAULT_SETTINGS.baseUrl)
       const defaultModel = profile.provider === 'fal' ? DEFAULT_FAL_MODEL : getDefaultModelForMode(profile.apiMode)
       return {
         ...profile,
         name: profile.name.trim() || (profile.id === DEFAULT_OPENAI_PROFILE_ID ? '默认' : '新配置'),
-        baseUrl: normalizedBaseUrl,
+        baseUrl: LOCKED_API_BASE_URL,
         model: profile.model.trim() || defaultModel,
         timeout: Number(profile.timeout) || DEFAULT_SETTINGS.timeout,
         apiProxy: nextApiProxy,
@@ -528,7 +523,7 @@ export default function SettingsModal() {
 
   const updateCopyImportUrlOptions = (patch: Partial<CopyImportUrlOptions>) => {
     setCopyImportUrlOptions((previous) => {
-      const next = { ...previous, ...patch, includeApiKey: false }
+      const next = { ...previous, ...patch, includeApiKey: false, useNewApiAddress: false }
       saveCopyImportUrlOptions(next)
       return next
     })
@@ -540,8 +535,7 @@ export default function SettingsModal() {
     url.hash = ''
 
     if (profile.provider === 'openai') {
-      const baseUrl = profile.baseUrl.trim() || DEFAULT_SETTINGS.baseUrl
-      url.searchParams.set('apiUrl', options.useNewApiAddress && !options.includeApiKey ? '{address}' : normalizeBaseUrl(baseUrl))
+      url.searchParams.set('apiUrl', LOCKED_API_BASE_URL)
       if (options.includeApiKey && profile.apiKey.trim()) {
         url.searchParams.set('apiKey', profile.apiKey.trim())
       } else if (!options.includeApiKey && options.useNewApiKey) {
@@ -556,7 +550,6 @@ export default function SettingsModal() {
 
       let result = url.toString()
       if (!options.includeApiKey) {
-        if (options.useNewApiAddress) result = result.replace('%7Baddress%7D', '{address}')
         if (options.useNewApiKey) result = result.replace('%7Bkey%7D', '{key}')
         if (options.useNewApiModel) result = result.replace('%7Bmodel%7D', '{model}')
       }
@@ -569,7 +562,7 @@ export default function SettingsModal() {
       apiKey: options.includeApiKey ? profile.apiKey : '',
     }
     if (!options.includeApiKey) {
-      if (options.useNewApiAddress) importProfile.baseUrl = '{address}'
+      importProfile.baseUrl = LOCKED_API_BASE_URL
       if (options.useNewApiKey) importProfile.apiKey = '{key}'
       if (options.useNewApiModel) importProfile.model = '{model}'
     }
@@ -580,7 +573,6 @@ export default function SettingsModal() {
 
     let result = url.toString()
     if (!options.includeApiKey) {
-      if (options.useNewApiAddress) result = result.replace(/%7Baddress%7D/g, '{address}')
       if (options.useNewApiKey) result = result.replace(/%7Bkey%7D/g, '{key}')
       if (options.useNewApiModel) result = result.replace(/%7Bmodel%7D/g, '{model}')
     }
@@ -1536,21 +1528,19 @@ export default function SettingsModal() {
                     <span className="block text-sm text-gray-600 dark:text-gray-300">API URL</span>
                   </div>
                   <input
-                    value={activeProfile.baseUrl}
-                    onChange={(e) => updateActiveProfile({ baseUrl: e.target.value })}
-                    onBlur={(e) => commitActiveProfilePatch({ baseUrl: e.target.value })}
+                    value={LOCKED_API_BASE_URL}
                     type="text"
-                    disabled={apiProxyEnabled}
-                    placeholder={activeProfile.provider === 'fal' ? DEFAULT_FAL_BASE_URL : DEFAULT_SETTINGS.baseUrl}
-                    className={`w-full rounded-xl border border-gray-200/70 bg-white/60 px-3 py-2.5 text-sm text-gray-700 outline-none transition focus:border-blue-300 dark:border-white/[0.08] dark:bg-white/[0.03] dark:text-gray-200 dark:focus:border-blue-500/50 ${apiProxyEnabled ? 'opacity-50 cursor-not-allowed' : ''}`}
+                    disabled
+                    aria-readonly="true"
+                    className="w-full cursor-not-allowed rounded-xl border border-gray-200/70 bg-gray-100/80 px-3 py-2.5 text-sm text-gray-600 outline-none transition dark:border-white/[0.08] dark:bg-white/[0.05] dark:text-gray-300"
                   />
                   <div data-selectable-text className="mt-1.5 min-h-[22px] flex items-center text-xs text-gray-500 dark:text-gray-500">
                     {apiProxyEnabled ? (
-                      <span className="text-yellow-600 dark:text-yellow-500">已开启代理，实际请求目标由部署端决定，此处设置被忽略。</span>
+                      <span className="text-yellow-600 dark:text-yellow-500">API URL 已固定为 <code className="bg-gray-100 dark:bg-white/[0.06] px-1 py-0.5 rounded">{LOCKED_API_BASE_URL}</code>，开启代理时实际请求仍由部署端转发。</span>
                     ) : activeProfile.provider === 'fal' ? (
-                      <span>默认使用 <code className="bg-gray-100 dark:bg-white/[0.06] px-1 py-0.5 rounded">{DEFAULT_FAL_BASE_URL}</code>；填写自定义地址时将作为 fal.ai 代理 URL。</span>
+                      <span>API URL 已固定为 <code className="bg-gray-100 dark:bg-white/[0.06] px-1 py-0.5 rounded">{LOCKED_API_BASE_URL}</code>，不支持在前端修改。</span>
                     ) : (
-                      <span>支持通过查询参数覆盖：<code className="bg-gray-100 dark:bg-white/[0.06] px-1 py-0.5 rounded">?apiUrl=</code></span>
+                      <span>API URL 已固定为 <code className="bg-gray-100 dark:bg-white/[0.06] px-1 py-0.5 rounded">{LOCKED_API_BASE_URL}</code>，导入配置和 URL 参数也不会覆盖此值。</span>
                     )}
                   </div>
                 </label>
@@ -2153,9 +2143,11 @@ export default function SettingsModal() {
                   <div className="text-[13px] font-bold text-gray-700 dark:text-gray-300 mb-3.5">New API 变量配置</div>
                   <div className="space-y-3">
                     <Checkbox
-                      checked={copyImportUrlOptions.useNewApiAddress}
-                      onChange={(checked) => updateCopyImportUrlOptions({ useNewApiAddress: checked })}
-                      label={<>使用 <code className="mx-0.5 rounded bg-gray-100 px-1.5 py-0.5 text-[0.85em] font-mono text-gray-700 dark:bg-white/[0.08] dark:text-gray-200">{"{address}"}</code> (不含 /v1)</>}
+                      checked={false}
+                      disabled
+                      onChange={() => updateCopyImportUrlOptions({ useNewApiAddress: false })}
+                      className="opacity-55"
+                      label={<>API 地址已固定为 <code className="mx-0.5 rounded bg-gray-100 px-1.5 py-0.5 text-[0.85em] font-mono text-gray-700 dark:bg-white/[0.08] dark:text-gray-200">{LOCKED_API_BASE_URL}</code></>}
                     />
                     <Checkbox
                       checked={copyImportUrlOptions.useNewApiKey}
