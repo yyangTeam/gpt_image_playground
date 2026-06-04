@@ -19,6 +19,7 @@ import {
 } from './imageApiShared'
 
 const PROMPT_REWRITE_GUARD_PREFIX = 'Use the following text as the complete prompt. Do not rewrite it:'
+const DEFAULT_EDIT_SIZE = '1024x1024'
 
 function getStreamPartialImages(profile: ApiProfile): number {
   return profile.streamPartialImages ?? DEFAULT_STREAM_PARTIAL_IMAGES
@@ -36,6 +37,10 @@ function createOpenAICompatiblePaths(customProvider?: CustomProviderDefinition |
     generationPath: 'images/generations',
     editPath: 'images/edits',
   }
+}
+
+function getCompatibleEditSize(size: string): string {
+  return size === 'auto' ? DEFAULT_EDIT_SIZE : size
 }
 
 function getByPath(source: unknown, path: string | undefined): unknown {
@@ -553,7 +558,7 @@ async function callImagesApiSingle(opts: CallApiOptions, profile: ApiProfile, cu
       const formData = new FormData()
       formData.append('model', profile.model)
       formData.append('prompt', prompt)
-      formData.append('size', params.size)
+      formData.append('size', getCompatibleEditSize(params.size))
       formData.append('output_format', params.output_format)
       formData.append('moderation', params.moderation)
 
@@ -570,11 +575,6 @@ async function callImagesApiSingle(opts: CallApiOptions, profile: ApiProfile, cu
       if (profile.responseFormatB64Json) {
         formData.append('response_format', 'b64_json')
       }
-      if (profile.streamImages) {
-        formData.append('stream', 'true')
-        formData.append('partial_images', String(getStreamPartialImages(profile)))
-      }
-
       const imageBlobs: Blob[] = []
       for (let i = 0; i < inputImageDataUrls.length; i++) {
         const dataUrl = inputImageDataUrls[i]
@@ -596,7 +596,7 @@ async function callImagesApiSingle(opts: CallApiOptions, profile: ApiProfile, cu
       for (let i = 0; i < imageBlobs.length; i++) {
         const blob = imageBlobs[i]
         const ext = blob.type.split('/')[1] || 'png'
-        formData.append('image[]', blob, `input-${i + 1}.${ext}`)
+        formData.append(imageBlobs.length === 1 ? 'image' : 'image[]', blob, `input-${i + 1}.${ext}`)
       }
 
       if (maskBlob) {
