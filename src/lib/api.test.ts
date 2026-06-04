@@ -370,6 +370,86 @@ describe('callImageApi', () => {
     })
   })
 
+  it('uses compatibility-safe multipart fields for single-image edits', async () => {
+    const fetchCalls: Array<Parameters<typeof fetch>> = []
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (...args) => {
+      fetchCalls.push(args)
+      return new Response(JSON.stringify({
+        data: [{ b64_json: 'aW1hZ2U=' }],
+      }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      })
+    })
+
+    await callImageApi({
+      settings: {
+        ...DEFAULT_SETTINGS,
+        apiKey: 'test-key',
+        streamImages: true,
+        streamPartialImages: 3,
+        profiles: DEFAULT_SETTINGS.profiles.map((profile) => ({
+          ...profile,
+          apiKey: 'test-key',
+          streamImages: true,
+          streamPartialImages: 3,
+        })),
+      },
+      prompt: 'prompt',
+      params: { ...DEFAULT_PARAMS },
+      inputImageDataUrls: ['data:image/png;base64,aW1hZ2U='],
+    })
+
+    expect(fetchMock).toHaveBeenCalled()
+    const [input, init] = fetchCalls.at(-1) ?? []
+    const body = (init as RequestInit | undefined)?.body
+    const formData = input instanceof Request
+      ? await input.formData()
+      : body as FormData
+
+    expect(formData).toBeInstanceOf(FormData)
+    expect(formData.get('size')).toBe('1024x1024')
+    expect(formData.get('stream')).toBeNull()
+    expect(formData.get('partial_images')).toBeNull()
+    expect(formData.get('image')).toBeInstanceOf(File)
+    expect(formData.getAll('image[]')).toEqual([])
+  })
+
+  it('keeps array image fields for multi-image edits', async () => {
+    const fetchCalls: Array<Parameters<typeof fetch>> = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (...args) => {
+      fetchCalls.push(args)
+      return new Response(JSON.stringify({
+        data: [{ b64_json: 'aW1hZ2U=' }],
+      }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      })
+    })
+
+    await callImageApi({
+      settings: {
+        ...DEFAULT_SETTINGS,
+        apiKey: 'test-key',
+      },
+      prompt: 'prompt',
+      params: { ...DEFAULT_PARAMS },
+      inputImageDataUrls: [
+        'data:image/png;base64,aW1hZ2U=',
+        'data:image/png;base64,aW1hZ2U=',
+      ],
+    })
+
+    const [input, init] = fetchCalls.at(-1) ?? []
+    const body = (init as RequestInit | undefined)?.body
+    const formData = input instanceof Request
+      ? await input.formData()
+      : body as FormData
+
+    expect(formData.get('image')).toBeNull()
+    expect(formData.getAll('image[]')).toHaveLength(2)
+  })
+
   it('keeps Responses API stream output item images when completed response omits result', async () => {
     const streamBody = [
       'data: {"type":"response.output_item.done","item":{"id":"img-call-1","type":"image_generation_call","status":"generating","action":"generate","result":"ZmluYWw=","size":"1024x1024"},"output_index":0}',
