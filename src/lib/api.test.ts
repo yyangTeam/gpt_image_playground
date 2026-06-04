@@ -401,7 +401,8 @@ describe('callImageApi', () => {
     })
 
     expect(fetchMock).toHaveBeenCalled()
-    const [input, init] = fetchCalls.at(-1) ?? []
+    const lastFetchCall = fetchCalls[fetchCalls.length - 1]
+    const [input, init] = lastFetchCall ?? []
     const body = (init as RequestInit | undefined)?.body
     const formData = input instanceof Request
       ? await input.formData()
@@ -440,7 +441,8 @@ describe('callImageApi', () => {
       ],
     })
 
-    const [input, init] = fetchCalls.at(-1) ?? []
+    const lastFetchCall = fetchCalls[fetchCalls.length - 1]
+    const [input, init] = lastFetchCall ?? []
     const body = (init as RequestInit | undefined)?.body
     const formData = input instanceof Request
       ? await input.formData()
